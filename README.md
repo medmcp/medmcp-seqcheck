@@ -27,6 +27,7 @@ Image check of MRI series **weighting** and **contrast** for the [medmcp](https:
 | HD-SEQ-ID, reoriented | UPENN-GBM 1,046 volumes / IXI 1,159 | 0.957 / 0.996 correct; false post-contrast 2.6 %, missed 3.1 % (UPENN) |
 | DINOv2-S probe, leave-one-dataset-out | 17 dataset groups, brain T1/T1C/T2/FLAIR | mean macro-F1 0.92; contrast AUC per dataset 0.985 |
 | Both | thin slabs (VS-MC-RC) | contrast not reliable → never decided from images there |
+| **Combined rule** (DINO trained without these sites) | 1,150 T1 series: UPENN, VS, IXI | headers as exported: 92 % decided, 2/1,053 wrong (both wrong header tags), 98 % of post-contrast found. **Headers stripped**: 81 % decided, **0/926 wrong** (95 % CI ≤ 0.4 %); the rest stays `unknown` for review |
 
 Known limits: contrast only on whole-brain series; spine/body contrast is not usable; 2D spin-echo T1 at some sites looks post-contrast to the DINO model, so it never decides alone. The full experiment notes are kept with the development data, not in this repo.
 
