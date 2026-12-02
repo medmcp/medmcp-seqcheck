@@ -2,7 +2,7 @@
 
 Pass the result to the tool's registration::
 
-    mcp.add_tool(add_numbers, **tool_effect("read_only"))
+    mcp.add_tool(check_series_images, **tool_effect("read_only"))
 
 The level travels in ``tools/list`` twice: as ``_meta["org.medmcp/effect"]``, which
 the MedMCP core reads, and as the standard MCP annotations, which other MCP clients

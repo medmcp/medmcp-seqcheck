@@ -1,23 +1,46 @@
-medmcp-template
+medmcp-seqcheck
 Copyright 2026 The MedMCP authors
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+The code is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+------------------------------------------------------------------------------
+Model weights trained by this project
+------------------------------------------------------------------------------
+
+  - src/medmcp_seqcheck/model/head.pt (linear heads on DINOv2-S features), trained on
+    open MRI datasets under CC0, CC BY 3.0/4.0 and CC BY-SA 3.0/4.0 (IXI, Medical
+    Segmentation Decathlon brain tumour). Non-commercial (CC BY-NC*) datasets were
+    excluded. Because of the share-alike sources the heads are released under
+    CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+    Training sets: cmb-mml, isles-2022, ixi, lumiere, mendeley-ms, msd-braintumour,
+    mslesseg, open_ms_data, OpenNeuro (CC0 datasets), remind, spider, upenn-gbm,
+    vs-mc-rc (full list in model/config.json).
 
 ------------------------------------------------------------------------------
 Bundled third-party tools and model weights
 ------------------------------------------------------------------------------
 
-REPLACE THIS SECTION. A stack that wraps third-party tools, or that bakes their
-pretrained weights into its published image, redistributes them — each remains
-under its own license and most carry citation requirements of their own. List
-every one here, and mirror the citations in README.md.
+  - HD-SEQ-ID (check_series_images) — 5-fold ResNet-18 brain MRI sequence classifier.
+    Code ported from https://github.com/neuroAI-HD/HD-SEQ-ID (commit 3b687f1);
+    weights (weights/hdseqid, SHA256SUMS) from the project's published download.
+    Apache License 2.0 (repository licence).
+    Cite: Mahmutoglu MA, et al., "Deep Learning-based Identification of Brain MRI
+    Sequences Using a Model Trained on Large Multicentric Study Cohorts",
+    Radiology: Artificial Intelligence (2023). doi:10.1148/ryai.230095
 
-Use this shape (see medmcp-neuro-core's NOTICE for a filled-in example):
+  - FSL robustfov (HD-SEQ-ID preprocessing) — algorithm of bet2/robustfov.cc
+    re-implemented in Python (image/hdseq.py); no FSL code or binary is shipped.
+    FSL: https://fsl.fmrib.ox.ac.uk  Cite: Jenkinson M, et al., "FSL", NeuroImage (2012).
 
-  - <tool name> (<the tool function that uses it>) — <one line on what it does>.
-    <License>. <upstream URL>
-    Cite: <author et al., "title", venue (year)>.
+  - DINOv2 ViT-S/14 (check_series_images) — frozen image encoder, facebook/dinov2-small
+    (Hugging Face revision ed25f3a31f01632728cabb09d1542f84ab7b0056), baked into the image.
+    Apache License 2.0. https://github.com/facebookresearch/dinov2
+    Cite: Oquab M, et al., "DINOv2: Learning Robust Visual Features without
+    Supervision", TMLR (2024).
 
-If your stack bundles nothing third-party, say so explicitly rather than
-deleting the file — "this stack bundles no third-party models or weights" is
-information, an absent NOTICE is ambiguous.
+  - dcm2niix (DICOM conversion, via medmcp-dicom) — BSD-style licence.
+    https://github.com/rordenlab/dcm2niix
+    Cite: Li X, et al., J Neurosci Methods 264:47-56 (2016).
+
+  - MONAI (Resize, NormalizeIntensity, VoteEnsemble) — Apache License 2.0.
+    https://github.com/Project-MONAI/MONAI

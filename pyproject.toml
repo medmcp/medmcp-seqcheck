@@ -3,9 +3,9 @@ requires = ["uv_build"]
 build-backend = "uv_build"
 
 [project]
-name = "medmcp-template"
-version = "0.0.0"
-description = "Template for medmcp ecosystem packages (stacks, foundations, tools)."
+name = "medmcp-seqcheck"
+version = "0.1.0"
+description = "Image check of MRI series weighting and contrast (DINOv2 probe + HD-SEQ-ID) for the medmcp ecosystem."
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [
@@ -25,30 +25,50 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Image Processing",
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
 ]
-keywords = ["medical", "image processing", "ai-agent", "mcp"]
+keywords = ["medical", "MRI", "sequence classification", "contrast", "ai-agent", "mcp"]
 requires-python = ">=3.12"
 dependencies = [
+    # Capped below 2.0: mcp 2.x moved FastMCP out of `mcp.server.fastmcp`.
     "mcp>=1.19,<2",
-    # "medmcp-dicom>=0.1",  # uncomment once medmcp-dicom is available
+    # Header labels (classify_series) and dcm2niix come from the DICOM stack's package,
+    # pinned to the commit that merged classify_series (see [tool.uv.sources]).
+    "medmcp-dicom",
+    "nibabel>=5.0",
+    "numpy>=1.26",
+    "pydicom>=3.0",
+    "scipy>=1.11",
+    # HD-SEQ-ID preprocessing (Resize, NormalizeIntensity) and its vote (VoteEnsemble).
+    "monai>=1.4",
+    # DINOv2-S encoder (Dinov2Model), loaded from the baked snapshot, never from the hub.
+    "transformers>=4.45,<5",
+    # Same torch + CUDA 12.8 combination as the other GPU stacks.
+    "torch==2.7.1",
+    "torchvision==0.22.1",
 ]
 
 [project.scripts]
-medmcp-template = "medmcp_template.server:main"
+medmcp-seqcheck = "medmcp_seqcheck.server:main"
 
 [project.entry-points."medmcp.stacks"]
-medmcp-template = "medmcp_template.server:server_config"
+medmcp-seqcheck = "medmcp_seqcheck.server:server_config"
 
 # How a downstream "core" package declares this package as an optional extra:
 # [project.optional-dependencies]
 # neuro = ["medmcp-neuro>=0.1"]
 
 [project.urls]
-Homepage = "https://github.com/medmcp/medmcp-template"
-Issues = "https://github.com/medmcp/medmcp-template/issues"
+Homepage = "https://github.com/medmcp/medmcp-seqcheck"
+Issues = "https://github.com/medmcp/medmcp-seqcheck/issues"
 
-# Pin git-sourced medmcp packages during development:
-# [tool.uv.sources]
-# medmcp-dicom = { git = "https://github.com/medmcp/medmcp-dicom", branch = "main" }
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+medmcp-dicom = { git = "https://github.com/medmcp/medmcp-dicom", rev = "26606faaac13a78b94387269d5f20fc8089f0d52" }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
 
 [dependency-groups]
 test = [
@@ -67,6 +87,10 @@ dev = [
 
 [tool.uv]
 default-groups = ["dev"]
+# cu128 torch wheels require triton on every Linux; triton has x86_64 wheels only.
+override-dependencies = [
+    "triton; sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 
 [tool.ruff]
 line-length = 100
@@ -86,7 +110,12 @@ select = [
     "D",        # pydocstyle
 ]
 
-ignore = ["D100", "D104"]
+ignore = ["D100", "D104", "D107"]
+
+[tool.ruff.lint.per-file-ignores]
+# Line-by-line port of FSL robustfov / HD-SEQ-ID, validated against FSL on 48 volumes:
+# kept as written rather than restyled.
+"src/medmcp_seqcheck/image/hdseq.py" = ["D101", "D102", "D103", "SIM108", "RUF046"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -96,8 +125,12 @@ quote-style = "double"
 
 [tool.pyright]
 include = ["src", "tests"]
+# The image package wraps torch, MONAI and transformers, which ship no complete stubs;
+# exclude it rather than annotate every line. The server, rules and tool are checked.
+exclude = ["src/medmcp_seqcheck/image"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
+reportMissingTypeStubs = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

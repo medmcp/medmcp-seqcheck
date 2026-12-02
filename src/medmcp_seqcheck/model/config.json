@@ -1,0 +1,47 @@
+{
+ "encoder": "dinov2_s",
+ "planes": "ax",
+ "nslices": 8,
+ "classes": [
+  "T1",
+  "T1C",
+  "T2",
+  "FLAIR",
+  "PD",
+  "DWI",
+  "ADC"
+ ],
+ "contrast_thresholds": [
+  0.2,
+  0.8
+ ],
+ "review_below": 0.8,
+ "trained_on": 5286,
+ "datasets": [
+  "cmb-mml",
+  "isles-2022",
+  "ixi",
+  "lumiere",
+  "mendeley-ms",
+  "msd-braintumour",
+  "mslesseg",
+  "open_ms_data",
+  "openneuro-ds000220",
+  "openneuro-ds000221",
+  "openneuro-ds000224",
+  "openneuro-ds001907",
+  "openneuro-ds002156",
+  "openneuro-ds003688",
+  "openneuro-ds003999",
+  "openneuro-ds004869",
+  "openneuro-ds005112",
+  "openneuro-ds005713",
+  "openneuro-ds007345",
+  "openneuro-ds008719",
+  "remind",
+  "spider",
+  "upenn-gbm",
+  "vs-mc-rc"
+ ],
+ "valid_domain": "whole-brain MRI; contrast not validated outside brain or on thin slabs"
+}

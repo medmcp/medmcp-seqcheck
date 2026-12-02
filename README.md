@@ -1,11 +1,6 @@
-# medmcp-template
+# medmcp-seqcheck
 
-Scaffolding template for packages in the [medmcp](https://github.com/medmcp) ecosystem — foundations (e.g. `medmcp-dicom`), stacks (e.g. `medmcp-neuro`), and supporting tools.
-
-Each package built from this template is a **distributable Python package** that exposes an **MCP (Model Context Protocol) server** over stdio.
-An LLM (e.g. a local Gemma4 instance) invokes the registered tools by name to perform medical image processing tasks.
-
-Click **Use this template** on GitHub to scaffold a new package.
+Image check of MRI series **weighting** and **contrast** for the [medmcp](https://github.com/medmcp) ecosystem: a second opinion to the DICOM header labels of `medmcp-dicom`'s `classify_series`.
 
 > [!WARNING]
 > MedMCP and its ecosystem are research software under active development and are **not licensed for clinical use**.
@@ -14,49 +9,48 @@ Click **Use this template** on GitHub to scaffold a new package.
 
 ## Tool inventory
 
-<!-- Replace this table after scaffolding. One row per registered MCP tool. -->
-
 | Tool name | Description | Inputs | Outputs |
 |---|---|---|---|
-| `add_numbers` | Placeholder — adds two floats | `a: float`, `b: float` | `{"result": float}` |
+| `check_series_images` | Labels each MR series from its headers, then runs two image models on the series the headers left open and combines the answers | `root_dir`, `scope` (`open` / `all`), `series_uids`, `max_series` | per series: header, DINO, HD-SEQ-ID and final weighting/contrast with `needs_review` and reasons; summary |
+
+### How the answer is decided
+
+- **Weighting**: the header decides when its acquisition tags did. The DINO model only cross-checks (a disagreement sets `needs_review`). When the header could not decide, the DINO class is used and flagged.
+- **Contrast (T1-weighted series)**: a header `yes` stays `yes`. A header `unknown` becomes `yes` or `no` only when **both** image models agree confidently (DINO p ≥ 0.8 or ≤ 0.2; HD-SEQ-ID mean probability ≥ 0.8) on a **whole-brain** volume (smallest extent ≥ 100 mm). Everything else stays `unknown` and is flagged. `unknown` never means "no contrast".
+- Scope `open` (default) checks only what the header left open: T1w with unknown contrast, unknown weighting, weighting read from the description only. Localizers are never checked.
+
+### Validation (open data, 2026-12-02)
+
+| Model | Data (not seen in training) | Result |
+|---|---|---|
+| Header rules (`classify_series`) | 2,255 series: UPENN-GBM, VS-MC-RC, IDC, dcm_qa | weighting agreement 0.98 |
+| HD-SEQ-ID, reoriented | UPENN-GBM 1,046 volumes / IXI 1,159 | 0.957 / 0.996 correct; false post-contrast 2.6 %, missed 3.1 % (UPENN) |
+| DINOv2-S probe, leave-one-dataset-out | 17 dataset groups, brain T1/T1C/T2/FLAIR | mean macro-F1 0.92; contrast AUC per dataset 0.985 |
+| Both | thin slabs (VS-MC-RC) | contrast not reliable → never decided from images there |
+
+Known limits: contrast only on whole-brain series; spine/body contrast is not usable; 2D spin-echo T1 at some sites looks post-contrast to the DINO model, so it never decides alone. The full experiment notes are kept with the development data, not in this repo.
 
 ### Bundled tools
 
-<!-- REPLACE THIS SECTION, and keep it in step with NOTICE.
-
-A stack that wraps third-party software, or bakes pretrained weights into its
-published image, redistributes them: each stays under its own license and most
-carry citation requirements. List what you bundle, what uses it, where it comes
-from, and under what licence — one row each — then mirror it in NOTICE.
-
 | Tool / weights | Used by | Source | License |
 |---|---|---|---|
-| example-tool | `your_tool` | [upstream](https://example.org) package dependency (baked into the image) | [Apache 2.0](https://example.org/LICENSE) |
--->
-
-N/A — placeholder package. It bundles no third-party tools and no pretrained
-weights, so there is nothing to attribute yet.
+| HD-SEQ-ID (5 ResNet-18 folds) | `check_series_images` | [neuroAI-HD/HD-SEQ-ID](https://github.com/neuroAI-HD/HD-SEQ-ID), commit 3b687f1; weights from the project's download link, in `weights/hdseqid` with SHA256SUMS | Apache-2.0 (repository licence) |
+| FSL `robustfov` (algorithm, ported to Python) | HD-SEQ-ID preprocessing | FSL bet2/robustfov.cc | see NOTICE |
+| DINOv2-S encoder | `check_series_images` | [facebook/dinov2-small](https://huggingface.co/facebook/dinov2-small), revision ed25f3a, baked at build | Apache-2.0 |
+| Stack heads (`model/head.pt`) | `check_series_images` | trained here on 24 open datasets (CC0, CC BY, CC BY-SA; no non-commercial data) | CC BY-SA 4.0 (share-alike from IXI and MSD) |
+| dcm2niix | DICOM conversion (via `medmcp-dicom`) | [rordenlab/dcm2niix](https://github.com/rordenlab/dcm2niix) | BSD-style |
 
 ### Citation
 
-<!-- REPLACE THIS SECTION if your stack wraps published scientific methods.
-Results produced with them should cite the underlying work, not this package:
-
-- **Tool name** — Author A, et al. Title. *Journal* (Year). [doi:...](https://doi.org/...)
--->
-
-N/A — placeholder package, no third-party methods to cite.
+- **HD-SEQ-ID** — Mahmutoglu MA, et al. Deep Learning-based Identification of Brain MRI Sequences Using a Model Trained on Large Multicentric Study Cohorts. *Radiology: Artificial Intelligence* (2023). [doi:10.1148/ryai.230095](https://doi.org/10.1148/ryai.230095)
+- **DINOv2** — Oquab M, et al. DINOv2: Learning Robust Visual Features without Supervision. *TMLR* (2024). [arXiv:2304.07193](https://arxiv.org/abs/2304.07193)
+- **dcm2niix** — Li X, et al. The first step for neuroimaging data analysis: DICOM to NIfTI conversion. *J Neurosci Methods* (2016). [doi:10.1016/j.jneumeth.2016.03.001](https://doi.org/10.1016/j.jneumeth.2016.03.001)
 
 Full third-party attribution belongs in [`NOTICE`](NOTICE).
 
 ### Hardware requirements
 
-<!-- Document GPU/CPU/RAM requirements per tool, e.g.:
-- `brain_extract`: CUDA GPU recommended (≥8 GB VRAM), CPU fallback available (~3× slower)
-- `register`: CPU-only, ≥16 GB RAM for typical T1w volumes
--->
-
-N/A — placeholder package.
+- `check_series_images`: GPU recommended (under 1 GB VRAM); about 1–2 s per series, mostly DICOM conversion and loading. CPU works, roughly twice as slow.
 
 ---
 
@@ -64,11 +58,9 @@ N/A — placeholder package.
 
 | Skill | What it is for |
 |---|---|
-| `<task-name>` | REPLACE ME — one line on the task this skill guides the agent through. |
+| `verify-mri-contrast` | When and how to confirm MRI weighting/contrast from the images before selecting series by contrast. |
 
-Skills live in `src/<package>/skills/<task-name>/SKILL.md`: the workflow steps and
-the gotchas for a task, not a description of the tools. The `name:` field must
-match the directory name.
+Skills live in `src/<package>/skills/<task-name>/SKILL.md`. The `name:` field must match the directory name.
 
 ---
 
@@ -123,86 +115,6 @@ that belongs in every stack goes in the template, not here.
 
 ---
 
-<!-- TEMPLATE-ONLY:START -->
-<!-- Everything between these markers is scaffolding instructions for
-     someone creating a stack FROM this template. `scripts/rename.sh`
-     deletes it, so a scaffolded repo never ships it. -->
-
-## What's in the box
-
-| Area | Files | Notes |
-|---|---|---|
-| Build / deps | `pyproject.toml`, `.python-version` | uv-managed, Python ≥3.12, `mcp>=1.19,<2` |
-| MCP server | `src/medmcp_template/server.py` | FastMCP over stdio; `server_config()` enables autodiscovery; add tools here |
-| Tool scaffold | `src/medmcp_template/tools/example.py` | One file per tool group; include `_render` key for format-critical tools |
-| AgentSkill | `src/medmcp_template/skills/<task-name>/SKILL.md` | Workflow steps + gotchas; `name` field must match directory name |
-| Dev workflow | `justfile`, `.pre-commit-config.yaml` | `just setup`, `just check`, `just fix` |
-| Dev container | `.devcontainer/` | Recommended dev workflow (PyCharm / VS Code) — same toolchain as deployment |
-| Container image | `Dockerfile`, `.dockerignore` | Ship the stack as a stdio MCP server image (`FROM medmcp-base`); `just docker-build` |
-| CI | `.github/workflows/ci.yml` | Lint, format-check, pyright (strict), pytest on py3.12 / 3.13 |
-| Contributor docs | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` | |
-| Issue management | `.github/ISSUE_TEMPLATE/*`, `PULL_REQUEST_TEMPLATE.md` | Medical-context-aware with PHI warnings |
-
----
-
-## Using this template
-
-### 1. Scaffold a new repo
-
-Click **Use this template → Create a new repository** on GitHub, then clone locally.
-
-### 2. Rename the placeholder package
-
-```bash
-./scripts/rename.sh medmcp-dicom
-rm scripts/rename.sh
-```
-
-### 3. Update metadata
-
-Edit `pyproject.toml`: set `description`, `keywords`, `authors`, and the `Homepage`/`Issues` URLs.
-
-Confirm that `server_config()` in `server.py` returns the correct `name` and `command` — these must match the renamed console script so the local agent resolves the right binary during autodiscovery.
-
-### 4. Implement your tools
-
-- Add tool functions to `src/<your_package>/tools/`.
-- Register them in `src/<your_package>/server.py` with `mcp.add_tool(your_tool)`.
-- FastMCP derives the MCP `name`, `description`, and `inputSchema` from the function signature and docstring — keep docstrings focused on what the tool does and what it returns.
-- For tools with specific output format requirements, include a `_render` key (str) in the return dict with display rules and a required next action (see `process_image` in `example.py`).
-- Declare each tool's effect when you register it, so MedMCP can show it on the approval card: `read_only` (reads its inputs, writes nothing), `writes_new` (writes output files, may re-create its own earlier outputs, never changes the user's files) or `destructive` (deletes, moves or changes files the user brought). `mcp.add_tool(your_tool, **tool_effect("writes_new"))` — a tool registered without it shows no tag.
-
-### 5. Update the AgentSkill
-
-- Rename `src/<your_package>/skills/<your_package>/` to a task name (e.g. `explore-data`,
-  `segment-brain`). Update the `name` field in `SKILL.md` to match the new directory name.
-- Replace the placeholder workflow and gotchas with domain-specific guidance.
-- **Do not add output format rules to SKILL.md** — those belong in the tool's `_render`
-  return value. Keep the skill focused on workflow steps and gotchas only.
-
-### 6. Install and activate
-
-Install the package as a uv tool — the local agent autodiscovers it on the next session:
-
-```bash
-uv tool install ./medmcp-dicom          # local dev
-# or
-uv tool install medmcp-dicom            # from PyPI once published
-```
-
-The package declares itself via the `[medmcp.stacks]` entry point (written to `entry_points.txt` at install time). The agent scans all uv tool environments for this section, calls `server_config()` to retrieve the server name and command, and resolves the absolute binary path — no manual edits to `.vibe/config.toml` needed.
-
-The AgentSkill in `src/<your_package>/skills/<task-name>/` is picked up by the agent alongside the MCP server — no separate install step needed.
-
-### 7. Verify
-
-```bash
-just setup && just check
-```
-
----
-
-<!-- TEMPLATE-ONLY:END -->
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Short version: fork, `just setup`, `just check`, open a PR against `main`.
@@ -218,5 +130,6 @@ This project follows the [all-contributors](https://allcontributors.org) specifi
 
 ## License
 
-[Apache 2.0](LICENSE). Third-party tools, model weights, and templates bundled by
-this stack retain their own licenses and are attributed in [`NOTICE`](NOTICE).
+Code: [Apache 2.0](LICENSE). The stack's trained heads (`src/medmcp_seqcheck/model/`) are
+CC BY-SA 4.0. Third-party tools and model weights bundled by this stack retain their own
+licenses and are attributed in [`NOTICE`](NOTICE).

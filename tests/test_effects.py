@@ -8,14 +8,14 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.types import Tool, ToolAnnotations
 
-from medmcp_template.effects import EFFECT_META_KEY, Effect, tool_effect
+from medmcp_seqcheck.effects import EFFECT_META_KEY, Effect, tool_effect
 
 # A server with one tool per level and one without a declaration, served the way
 # the template's main() serves its own tools.
 _LEVELS_SERVER = """
 from mcp.server.fastmcp import FastMCP
-from medmcp_template import server
-from medmcp_template.effects import tool_effect
+from medmcp_seqcheck import server
+from medmcp_seqcheck.effects import tool_effect
 
 def reads() -> str:
     return ""
@@ -37,7 +37,7 @@ server.mcp.add_tool(untagged)
 server.main()
 """
 
-_TEMPLATE_SERVER = "from medmcp_template.server import main; main()"
+_TEMPLATE_SERVER = "from medmcp_seqcheck.server import main; main()"
 
 
 async def _list_tools(code: str) -> dict[str, Tool]:
@@ -103,10 +103,10 @@ async def test_levels_reach_the_client_over_stdio() -> None:
     assert tools["untagged"].annotations is None
 
 
-async def test_template_example_tool_is_read_only() -> None:
-    """The template's own server declares ``add_numbers`` read-only."""
+async def test_check_series_images_is_read_only() -> None:
+    """The image check reads series and writes only temporary files: read-only."""
     tools = await _list_tools(_TEMPLATE_SERVER)
-    tool = tools["add_numbers"]
+    tool = tools["check_series_images"]
     assert tool.meta == {EFFECT_META_KEY: "read_only"}
     assert tool.annotations is not None
     assert tool.annotations.readOnlyHint is True

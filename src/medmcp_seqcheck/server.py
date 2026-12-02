@@ -1,8 +1,4 @@
-"""MCP server entrypoint for medmcp-template.
-
-Replace this module's tool registrations with your domain tools after
-scaffolding a new repo from the template. See README.md for the full workflow.
-"""
+"""MCP server entrypoint for medmcp-seqcheck."""
 
 import multiprocessing
 import os
@@ -14,34 +10,30 @@ import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.server.stdio import stdio_server
 
-from medmcp_template import __version__
-from medmcp_template.effects import tool_effect
-from medmcp_template.tools.example import add_numbers
+from medmcp_seqcheck import __version__
+from medmcp_seqcheck.effects import tool_effect
+from medmcp_seqcheck.tools.check_series_images import check_series_images
 
-mcp = FastMCP("medmcp-template")
+mcp = FastMCP("medmcp-seqcheck")
 
 # Report this stack's own version in the MCP handshake (serverInfo.version). FastMCP
 # takes no version argument and otherwise reports the mcp library's version.
 mcp._mcp_server.version = __version__  # pyright: ignore[reportPrivateUsage]
 
-# Register tools here — one add_tool call per domain tool, each with its effect
-# ("read_only", "writes_new" or "destructive"; see effects.py) for the approval card.
-mcp.add_tool(add_numbers, **tool_effect("read_only"))
-# mcp.add_tool(process_image, **tool_effect("writes_new"))
+# Reads the series; its conversions go to a temporary folder that is deleted afterwards.
+mcp.add_tool(check_series_images, **tool_effect("read_only"))
 
 
 def server_config() -> dict[str, object]:
     """Return MCP server metadata for autodiscovery by the local agent."""
     return {
-        "name": "medmcp-template",
-        "command": "medmcp-template",
-        "skills_path": str(_pkg_files("medmcp_template") / "skills"),
-        "tool_timeout_sec": 300.0,
-        # If this stack is slow to start — importing torch, loading weights — set
-        # a startup budget too. The agent gives a server only a few seconds to
-        # answer "what tools do you have" before giving up, and a stack that
-        # misses that window loads with *no* tools and nothing saying why.
-        # "startup_timeout_sec": 120.0,
+        "name": "medmcp-seqcheck",
+        "command": "medmcp-seqcheck",
+        "skills_path": str(_pkg_files("medmcp_seqcheck") / "skills"),
+        # max_series=60 at about 1-2 s each on a GPU, more on CPU.
+        "tool_timeout_sec": 1800.0,
+        # Importing torch and transformers takes a few seconds before tools/list answers.
+        "startup_timeout_sec": 120.0,
     }
 
 

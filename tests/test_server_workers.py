@@ -12,7 +12,7 @@ import threading
 # prints from the server, a C library and a worker process.
 _CHILD = """
 import multiprocessing, os, sys, threading, time
-from medmcp_template import server
+from medmcp_seqcheck import server
 
 async def fake_serve(protocol):
     threading.Thread(target=sys.stdin.readline, daemon=True).start()
