@@ -4,8 +4,10 @@ Rules (evaluated on open multi-site data, see README "Validation"):
 
 Weighting: the header decides when its acquisition tags did; the image models only
 cross-check. If the stack's DINO model disagrees with the header, the series is flagged.
-If the header could not decide (``unknown`` or description-only), the DINO class is used
-and the series is flagged.
+If the header could not decide (``unknown``, e.g. NIfTI without a sidecar), the image
+models decide: when DINO and a confident HD-SEQ-ID (p >= 0.8) name the same weighting it
+is used without a flag (1,987/1,989 correct on held-out NIfTI); otherwise the DINO class
+is used and flagged. A description-only header weighting is replaced by DINO and flagged.
 
 Contrast (T1-weighted series only): a header ``yes`` stays ``yes`` (flagged if both
 image models say ``no``). A header ``unknown`` becomes ``yes``/``no`` only when both image
@@ -93,7 +95,14 @@ def decide(
     dino_w = DINO_TO_WEIGHTING.get(votes.dino_class or "")
 
     weighting, w_from = header_weighting, "header"
-    if header_weighting in _HEADER_UNDECIDED or header_weighting_from_description:
+    hd_w = (
+        HDSEQ_TO_WEIGHTING.get(votes.hdseq_class or "")
+        if (votes.hdseq_prob or 0.0) >= HDSEQ_MIN_PROB
+        else None
+    )
+    if header_weighting in _HEADER_UNDECIDED and dino_w and dino_w == hd_w:
+        weighting, w_from = dino_w, "images (DINO and HD-SEQ-ID agree)"
+    elif header_weighting in _HEADER_UNDECIDED or header_weighting_from_description:
         if dino_w:
             weighting, w_from = dino_w, "image (DINO)"
             reasons.append(f"weighting from the image model ({dino_w}); header could not decide")

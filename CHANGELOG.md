@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+### Added
+
+- `check_series_images` takes NIfTI too: a folder of DICOM and/or `.nii(.gz)` files, or one file; a dcm2niix/BIDS JSON sidecar goes through the same header rules, without one the images decide. Before, NIfTI could not be checked at all.
+
+### Changed
+
+- Weighting without a header is no longer flagged when DINO and HD-SEQ-ID agree (1,987/1,989 correct on held-out NIfTI). Before, every series without header weighting needed review.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

@@ -1,6 +1,6 @@
 # medmcp-seqcheck
 
-Image check of MRI series **weighting** and **contrast** for the [medmcp](https://github.com/medmcp) ecosystem: a second opinion to the DICOM header labels of `medmcp-dicom`'s `classify_series`.
+Image check of MRI series **weighting** and **contrast** for the [medmcp](https://github.com/medmcp) ecosystem: a second opinion to the header labels of `medmcp-dicom`'s `classify_series`, for DICOM and NIfTI.
 
 > [!WARNING]
 > MedMCP and its ecosystem are research software under active development and are **not licensed for clinical use**.
@@ -11,12 +11,13 @@ Image check of MRI series **weighting** and **contrast** for the [medmcp](https:
 
 | Tool name | Description | Inputs | Outputs |
 |---|---|---|---|
-| `check_series_images` | Labels each MR series from its headers, then runs two image models on the series the headers left open and combines the answers | `root_dir`, `scope` (`open` / `all`), `series_uids`, `max_series` | per series: header, DINO, HD-SEQ-ID and final weighting/contrast with `needs_review` and reasons; summary |
+| `check_series_images` | Labels each MR series from its headers (DICOM, or the JSON sidecar of a NIfTI file), then runs two image models on the series the headers left open and combines the answers | `root_dir` (DICOM and/or NIfTI folder, or one NIfTI file), `scope` (`open` / `all`), `series_uids`, `max_series` | per series: header, DINO, HD-SEQ-ID and final weighting/contrast with `needs_review` and reasons; summary |
 
 ### How the answer is decided
 
 - **Weighting**: the header decides when its acquisition tags did. The DINO model only cross-checks (a disagreement sets `needs_review`). When the header could not decide, the DINO class is used and flagged.
 - **Contrast (T1-weighted series)**: a header `yes` stays `yes`. A header `unknown` becomes `yes` or `no` only when **both** image models agree confidently (DINO p ≥ 0.8 or ≤ 0.2; HD-SEQ-ID mean probability ≥ 0.8) on a **whole-brain** volume (smallest extent ≥ 100 mm). Everything else stays `unknown` and is flagged. `unknown` never means "no contrast".
+- **NIfTI**: each `.nii(.gz)` file is one series. A dcm2niix/BIDS JSON sidecar goes through the same header rules (TR/TE/TI, flip angle, ScanningSequence, ImageType, contrast fields). Without a sidecar weighting and contrast start as `unknown` and the images decide under the same rule; a file name such as `T1w` or `ce-gd` counts only like a series description. Masks, label maps and dcm2niix side products (`_ph`, `_ROI` …) are skipped.
 - Scope `open` (default) checks only what the header left open: T1w with unknown contrast, unknown weighting, weighting read from the description only. Localizers are never checked.
 
 ### Validation (open data, 2026-12-02)
@@ -28,6 +29,7 @@ Image check of MRI series **weighting** and **contrast** for the [medmcp](https:
 | DINOv2-S probe, leave-one-dataset-out | 17 dataset groups, brain T1/T1C/T2/FLAIR | mean macro-F1 0.92; contrast AUC per dataset 0.985 |
 | Both | thin slabs (VS-MC-RC) | contrast not reliable → never decided from images there |
 | **Combined rule** (DINO trained without these sites) | 1,150 T1 series: UPENN, VS, IXI | headers as exported: 92 % decided, 2/1,053 wrong (both wrong header tags), 98 % of post-contrast found. **Headers stripped**: 81 % decided, **0/926 wrong** (95 % CI ≤ 0.4 %); the rest stays `unknown` for review |
+| **NIfTI** (same sites, DINO held out; shipped `check_series_images` code) | 2,505 files, 1,150 T1 | **no sidecar**: weighting 97.4 % correct (1,987/1,989 where both models agree), contrast 81 % decided, **0/926 wrong**, 24 % flagged for review. **Sidecar stripped**: weighting 98.8 % (all 15 errors are VS slabs, all flagged). **Sidecar as exported**: weighting 100 %, contrast 86 % decided, 1/486 wrong |
 
 Known limits: contrast only on whole-brain series; spine/body contrast is not usable; 2D spin-echo T1 at some sites looks post-contrast to the DINO model, so it never decides alone. The full experiment notes are kept with the development data, not in this repo.
 

@@ -63,14 +63,38 @@ def test_weighting_conflict_flagged_but_header_kept() -> None:
 
 
 def test_undecided_header_weighting_taken_from_image() -> None:
-    """Header 'unknown' weighting: DINO's class is used, and flagged."""
+    """Header 'unknown' weighting, both models say T1: weighting and contrast from images."""
     d = decide("unknown", "unknown", False, _votes(dino="T1C", p=0.97, hd="CT1"))
-    assert (d.weighting, d.weighting_from) == ("T1w", "image (DINO)")
+    assert (d.weighting, d.weighting_from) == ("T1w", "images (DINO and HD-SEQ-ID agree)")
     assert d.contrast == "yes"
-    assert d.needs_review
+    assert not d.needs_review
 
 
 def test_description_only_weighting_counts_as_undecided() -> None:
     """A header weighting read only from the description defers to the image."""
     d = decide("T2w", "unknown", True, _votes(dino="FLAIR", p=None, hd="FLAIR"))
     assert d.weighting == "FLAIR"
+
+
+@pytest.mark.parametrize(
+    ("dino", "hd", "hp", "weighting", "flagged"),
+    [
+        ("T2", "T2", 0.95, "T2w", False),  # both agree, confident: no flag
+        ("FLAIR", "T2", 0.95, "FLAIR", True),  # disagree: DINO's class, flagged
+        ("T2", "T2", 0.6, "T2w", True),  # HD-SEQ-ID not confident: flagged
+    ],
+)
+def test_unknown_header_weighting_from_images(
+    dino: str, hd: str, hp: float, weighting: str, flagged: bool
+) -> None:
+    """No header (NIfTI without sidecar): agreeing image models set the weighting unflagged."""
+    d = decide("unknown", "unknown", False, _votes(dino=dino, p=None, hd=hd, hp=hp))
+    assert d.weighting == weighting
+    assert d.needs_review is flagged
+
+
+def test_description_only_weighting_stays_flagged() -> None:
+    """A weighting read from the description alone is flagged even when the images agree."""
+    d = decide("T2w", "unknown", True, _votes(dino="T2", p=None, hd="T2"))
+    assert d.weighting == "T2w"
+    assert d.needs_review

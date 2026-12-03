@@ -13,6 +13,7 @@ import pydicom
 from medmcp_seqcheck.combine import WHOLE_BRAIN_MIN_MM, ImageVotes, decide
 from medmcp_seqcheck.image.volume import Volume, dicom_to_nifti, load_volume
 from medmcp_seqcheck.models import load_models
+from medmcp_seqcheck.nifti_series import find_nifti, label_nifti
 
 _DEFAULT_MAX_SERIES = 60
 
@@ -99,14 +100,16 @@ def check_series_images(
     series_uids: list[str] | None = None,
     max_series: int = _DEFAULT_MAX_SERIES,
 ) -> dict[str, Any]:
-    """Check MRI series weighting and contrast on the images, as a second opinion to the headers.
+    """Check MRI series weighting and contrast on the images, for DICOM and NIfTI series.
 
     Only call this tool when the user wants series selected or confirmed by contrast or
     weighting and the header labels (``classify_series``) left them open, or when the user
     asks for an image check. Not needed for series whose header already decides.
 
-    Labels each series from its DICOM header first (same rules as ``classify_series``),
-    then converts the selected series and runs two image models on them: the stack's
+    Labels each series from its header first: DICOM headers (same rules as
+    ``classify_series``) or, for NIfTI files, the JSON sidecar next to them (same rules;
+    without a sidecar weighting and contrast start as ``unknown``). Then runs two image
+    models on the selected series: the stack's
     DINOv2 probe and HD-SEQ-ID. For T1-weighted series, a header ``unknown`` contrast
     becomes ``yes``/``no`` only when both image models agree confidently on a whole-brain
     volume; otherwise it stays ``unknown`` and the series is flagged. Image models never
@@ -114,11 +117,13 @@ def check_series_images(
     data; writes only temporary files that are deleted afterwards.
 
     Args:
-        root_dir: Folder with the DICOM files (searched recursively).
+        root_dir: Folder with DICOM files and/or NIfTI files (``.nii``/``.nii.gz``, searched
+            recursively; masks and dcm2niix side products are skipped), or one NIfTI file.
         scope: ``open`` (default): only series the header left open (T1w with unknown
             contrast, unknown weighting, weighting from the description only). ``all``:
             every MR series except localizers.
-        series_uids: Check exactly these series (SeriesInstanceUID), overriding ``scope``.
+        series_uids: Check exactly these series, overriding ``scope``: SeriesInstanceUID for
+            DICOM, the file path relative to ``root_dir`` for NIfTI.
         max_series: Stop after this many series (about 1-2 s each on a GPU); the rest
             are listed as not checked.
 
@@ -129,18 +134,27 @@ def check_series_images(
     from medmcp_dicom.tools.classify_series import classify_series
 
     root = Path(root_dir)
-    if not root.is_dir():
-        raise ValueError(f"root_dir does not exist or is not a directory: {root_dir}")
-    header = classify_series(root)
-    flat = [
-        {**s, "patient": p["patient_id"], "study_date": st["study_date"]}
-        for p in header["patients"]
-        for st in p["studies"]
-        for s in st["series"]
-    ]
+    if not root.exists():
+        raise ValueError(f"root_dir does not exist: {root_dir}")
+    flat: list[dict[str, Any]] = []
+    n_dicom = 0
+    if root.is_dir():
+        header = classify_series(root)
+        n_dicom = int(header["summary"]["mr_series"])
+        flat = [
+            {**s, "patient": p["patient_id"], "study_date": st["study_date"], "source": "dicom"}
+            for p in header["patients"]
+            for st in p["studies"]
+            for s in st["series"]
+        ]
+    nifti = [label_nifti(f, root) for f in find_nifti(root)]
+    flat += nifti
+    if not flat:
+        raise ValueError(f"no MR DICOM series or NIfTI files found under {root_dir}")
     chosen = _select(flat, scope, set(series_uids) if series_uids else None)
     todo, skipped = chosen[:max_series], chosen[max_series:]
-    files = _series_files(root, {s["series_uid"] for s in todo})
+    dicom_uids = {s["series_uid"] for s in todo if s["source"] == "dicom"}
+    files = _series_files(root, dicom_uids) if dicom_uids else {}
 
     rows: list[dict[str, Any]] = []
     t0 = time.perf_counter()
@@ -152,12 +166,19 @@ def check_series_images(
                 "series_number": s["series_number"],
                 "series_description": s["series_description"],
                 "series_uid": s["series_uid"],
+                "source": s["source"],
                 "header": {"weighting": s["weighting"], "contrast": s["contrast"]},
             }
+            if s["source"] != "dicom":
+                row["file"] = s["file"]
             try:
-                link = Path(tmp) / f"s{i}" / "dicom"
-                _link_series(files.get(s["series_uid"], []), link)
-                vol = load_volume(dicom_to_nifti(str(link), str(Path(tmp) / f"s{i}" / "nii")))
+                if s["source"] == "dicom":
+                    link = Path(tmp) / f"s{i}" / "dicom"
+                    _link_series(files.get(s["series_uid"], []), link)
+                    nii = dicom_to_nifti(str(link), str(Path(tmp) / f"s{i}" / "nii"))
+                else:
+                    nii = s["path"]
+                vol = load_volume(nii)
                 votes, detail = _votes(vol)
                 row.update(detail)
             except Exception as exc:
@@ -180,7 +201,9 @@ def check_series_images(
 
     t1 = [r for r in rows if r["final"]["weighting"] == "T1w"]
     summary = {
-        "mr_series_in_folder": header["summary"]["mr_series"],
+        "mr_series_in_folder": n_dicom + len(nifti),
+        "dicom_series": n_dicom,
+        "nifti_files": len(nifti),
         "selected": len(chosen),
         "checked": len(rows),
         "not_checked": len(skipped),
@@ -199,7 +222,8 @@ def check_series_images(
         "volume.'\n"
         "• Summary table from summary (Checked, Contrast resolved by images, Still unknown, "
         "Needs review, Not checked, Time).\n"
-        "• Per series one row: # | Description | Header | DINO | HD-SEQ-ID | Final | Review.\n"
+        "• Per series one row: # | Series (description, or file name for NIfTI) | Source "
+        "(DICOM / NIfTI+sidecar / NIfTI) | Header | DINO | HD-SEQ-ID | Final | Review.\n"
         "  Header = weighting/contrast; DINO = class (+ p_contrast for T1); HD-SEQ-ID = class "
         "(probability); Final = weighting/contrast and 'from';\n"
         "  Review = '⚠ ' + first reason or '—'.\n"
@@ -213,7 +237,11 @@ def check_series_images(
         "summary": summary,
         "series": rows,
         "not_checked": [
-            {"series_number": s["series_number"], "series_description": s["series_description"]}
+            {
+                "series_number": s["series_number"],
+                "series_description": s["series_description"],
+                **({"file": s["file"]} if s["source"] != "dicom" else {}),
+            }
             for s in skipped
         ],
         "_render": render,
