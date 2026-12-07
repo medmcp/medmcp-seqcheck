@@ -39,6 +39,10 @@ compatibility: Requires the medmcp-seqcheck MCP server; the header step uses med
   disagreement with both image models only flags the series.
 - **File names are weak evidence**: a NIfTI name like `T1w` or `ce-gd` is read like a
   series description, never as proof; masks and label maps are skipped.
+- **SWI, multi-echo GRE, QSM maps**: the image models have no class for these. A header
+  label `SWI` or `other` (`multi-echo GRE, magnitude|phase`, `QSM map`) is kept; a
+  description-only one stays flagged for the user to confirm. Pick the first echo by
+  `echo_times_ms`, not by file order.
 - **Not for clinical use**: research software. Flag it if the user describes a clinical
   decision.
 - **No PHI**: patients are shown as PATIENT_###; do not ask for or display identifiers.

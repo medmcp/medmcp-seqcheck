@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `check_series_images` keeps a header `SWI` or `other` label (multi-echo GRE, QSM map) and flags it when it came from the description only; per-echo NIfTI files (`_e2`, `echo-2`) are labelled as one multi-echo GRE from their sibling sidecars. Before, the image model, which has no SWI/QSM class, turned description-only SWI into T2w/FLAIR (12/12 Philips SWIp in openneuro ds004265) and echo 1 of a multi-echo GRE read as T1w/PD.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

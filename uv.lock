@@ -674,8 +674,8 @@ wheels = [
 
 [[package]]
 name = "medmcp-dicom"
-version = "0.2.0"
-source = { git = "https://github.com/medmcp/medmcp-dicom?rev=26606faaac13a78b94387269d5f20fc8089f0d52#26606faaac13a78b94387269d5f20fc8089f0d52" }
+version = "0.3.0"
+source = { git = "https://github.com/medmcp/medmcp-dicom?rev=d1083b5f4b8339fcfaf551e711e02253b2f7b3da#d1083b5f4b8339fcfaf551e711e02253b2f7b3da" }
 dependencies = [
     { name = "dcm2niix" },
     { name = "highdicom" },
@@ -723,7 +723,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "mcp", specifier = ">=1.19,<2" },
-    { name = "medmcp-dicom", git = "https://github.com/medmcp/medmcp-dicom?rev=26606faaac13a78b94387269d5f20fc8089f0d52" },
+    { name = "medmcp-dicom", git = "https://github.com/medmcp/medmcp-dicom?rev=d1083b5f4b8339fcfaf551e711e02253b2f7b3da" },
     { name = "monai", specifier = ">=1.4" },
     { name = "nibabel", specifier = ">=5.0" },
     { name = "numpy", specifier = ">=1.26" },

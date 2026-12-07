@@ -135,3 +135,52 @@ def test_models_run_on_nifti(tmp_path: Path) -> None:
     (row,) = check_series_images(tmp_path)["series"]
     assert "image_error" not in row, row.get("image_error")
     assert row["final"]["weighting_from"].startswith("image")
+
+
+# Multi-echo GRE for QSM, one file per echo (dcm2niix _e1.._e6), Siemens 3 T.
+_ME_GRE = {
+    "ScanningSequence": "GR", "SequenceVariant": "SP", "MRAcquisitionType": "3D",
+    "RepetitionTime": 0.035, "FlipAngle": 15, "MagneticFieldStrength": 3,
+    "SeriesDescription": "gre_qsm_6e", "ImageType": ["ORIGINAL", "PRIMARY", "M", "ND"],
+}  # fmt: skip
+
+
+def test_per_echo_files_are_one_multi_echo_gre(tmp_path: Path) -> None:
+    """Echo 1 of six (short TE) is not T1w/PD: the sibling sidecars make it multi-echo GRE."""
+    for e in range(1, 7):
+        _nii(tmp_path / f"s5_e{e}.nii.gz", {**_ME_GRE, "EchoTime": 0.00492 * e, "EchoNumber": e})
+    rows = [label_nifti(p, tmp_path) for p in find_nifti(tmp_path)]
+    assert len(rows) == 6
+    assert {r["weighting_detail"] for r in rows} == {"multi-echo GRE, magnitude"}
+    assert rows[0]["echo_times_ms"] == pytest.approx([4.92 * e for e in range(1, 7)])
+
+
+@pytest.mark.parametrize(
+    ("name", "meta", "detail"),
+    [
+        ("sub-01_Chimap.nii.gz", None, "QSM map"),
+        ("qsm.nii.gz", None, "QSM map"),
+        # QSM map whose sidecar was copied from the first echo of the GRE
+        ("qsm.nii.gz", {**_ME_GRE, "EchoTime": 0.00492, "SeriesDescription": "", "ImageType": None},
+         "QSM map"),
+        ("sub-01_echo-1_part-mag_MEGRE.nii.gz", None, "multi-echo GRE, magnitude"),
+    ],
+)  # fmt: skip
+def test_qsm_and_megre_names(
+    tmp_path: Path, name: str, meta: dict[str, Any] | None, detail: str
+) -> None:
+    """QSM maps and BIDS MEGRE files are labelled other (…) and never left unknown."""
+    row = label_nifti(_nii(tmp_path / name, meta), tmp_path)
+    assert (row["weighting"], row["weighting_detail"]) == ("other", detail)
+
+
+def test_philips_swip_sidecar_without_echo_time(tmp_path: Path) -> None:
+    """Philips SWIp as dcm2niix writes it (no EchoTime, ImageType T1/MIXED/REAL) is SWI."""
+    meta = {
+        "ScanningSequence": "GR", "SequenceVariant": "SP", "MRAcquisitionType": "3D",
+        "RepetitionTime": 0.051, "FlipAngle": 20, "MagneticFieldStrength": 3,
+        "SeriesDescription": "SWIp_6_Echo",
+        "ImageType": ["ORIGINAL", "PRIMARY", "T1", "MIXED", "REAL"],
+    }  # fmt: skip
+    row = label_nifti(_nii(tmp_path / "sub-01_acq-SWI1_T1w.nii.gz", meta), tmp_path)
+    assert row["weighting"] == "SWI"

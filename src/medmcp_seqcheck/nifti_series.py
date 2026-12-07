@@ -6,6 +6,10 @@ to it, the acquisition fields in it (TR/TE/TI in seconds, flip angle, ScanningSe
 ImageType, contrast/bolus fields) go through the same rules as ``classify_series``.
 Without a sidecar, weighting and contrast start as ``unknown``. The file name (or the BIDS
 suffix) is used like a series description: weak evidence that the images cross-check.
+
+dcm2niix and BIDS write each echo of a multi-echo series to its own file (``_e2``,
+``echo-2``). The echo times of the sibling files (same name without the echo entity, same
+folder) are collected, so each echo file is labelled as part of a multi-echo series.
 """
 
 from __future__ import annotations
@@ -149,6 +153,28 @@ def header_from_sidecar(meta: dict[str, Any], name_hint: str) -> SeriesHeader:
     return h
 
 
+_ECHO_ENTITY = re.compile(r"(_e\d+(?=_|$)|_echo-\d+)")
+
+
+def _echo_siblings_te_ms(p: Path) -> list[float]:
+    """Echo times (ms) of every echo file of the series ``p`` belongs to (sidecars only)."""
+    stem = _stem(p)
+    if not _ECHO_ENTITY.search(stem):
+        return []
+    key = _ECHO_ENTITY.sub("", stem)
+    tes: set[float] = set()
+    for j in p.parent.glob("*.json"):
+        if _ECHO_ENTITY.sub("", j.stem) != key:
+            continue
+        try:
+            te = _ms(json.loads(j.read_text()).get("EchoTime"))
+        except (OSError, ValueError, AttributeError):
+            continue
+        if te is not None and te > 0:
+            tes.add(round(te, 3))
+    return sorted(tes)
+
+
 def _name_hint(p: Path) -> str:
     """BIDS entities and suffix read like a description (``ce-gd``, ``T1w`` ...)."""
     return _stem(p).replace("_", " ").replace("-", " ")
@@ -169,6 +195,10 @@ def label_nifti(p: Path, root: Path) -> dict[str, Any]:
     # description (weak evidence, flagged as such).
     hint = _name_hint(p)
     h = header_from_sidecar(meta, hint) if meta else SeriesHeader(description=hint)
+    if meta:
+        h.echo_times = _echo_siblings_te_ms(p) or ([h.te_ms] if h.te_ms else [])
+        echo_no = _float(meta.get("EchoNumber"))
+        h.echo_numbers = [int(echo_no)] if echo_no else []
     lab = label_series(h)
     finish(lab)
     rel = str(p.relative_to(root)) if root.is_dir() else p.name
@@ -183,6 +213,7 @@ def label_nifti(p: Path, root: Path) -> dict[str, Any]:
         "source": "nifti+sidecar" if meta else "nifti",
         "weighting": lab.weighting,
         "weighting_detail": lab.weighting_detail,
+        "echo_times_ms": h.echo_times,
         "contrast": lab.contrast,
         "derived": lab.derived,
         "review_reasons": reasons,

@@ -66,7 +66,7 @@ url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
 [tool.uv.sources]
-medmcp-dicom = { git = "https://github.com/medmcp/medmcp-dicom", rev = "26606faaac13a78b94387269d5f20fc8089f0d52" }
+medmcp-dicom = { git = "https://github.com/medmcp/medmcp-dicom", rev = "d1083b5f4b8339fcfaf551e711e02253b2f7b3da" }
 torch = { index = "pytorch-cu128" }
 torchvision = { index = "pytorch-cu128" }
 

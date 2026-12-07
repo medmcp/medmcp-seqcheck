@@ -7,7 +7,10 @@ cross-check. If the stack's DINO model disagrees with the header, the series is 
 If the header could not decide (``unknown``, e.g. NIfTI without a sidecar), the image
 models decide: when DINO and a confident HD-SEQ-ID (p >= 0.8) name the same weighting it
 is used without a flag (1,987/1,989 correct on held-out NIfTI); otherwise the DINO class
-is used and flagged. A description-only header weighting is replaced by DINO and flagged.
+is used and flagged. A description-only header weighting is replaced by DINO and flagged,
+except SWI and ``other`` (multi-echo GRE, QSM map, T2*w, ...): DINO has no class for them,
+so the header label stays (flagged when it came from the description only) and DINO's
+class is neither used nor reported as a disagreement.
 
 Contrast (T1-weighted series only): a header ``yes`` stays ``yes`` (flagged if both
 image models say ``no``). A header ``unknown`` becomes ``yes``/``no`` only when both image
@@ -82,6 +85,8 @@ class Decision:
 
 
 _HEADER_UNDECIDED = ("unknown",)
+# Header weightings the DINO probe has no class for: it would always pick a wrong one.
+OUTSIDE_DINO = ("SWI", "other")
 
 
 def decide(
@@ -100,13 +105,19 @@ def decide(
         if (votes.hdseq_prob or 0.0) >= HDSEQ_MIN_PROB
         else None
     )
-    if header_weighting in _HEADER_UNDECIDED and dino_w and dino_w == hd_w:
+    if header_weighting in OUTSIDE_DINO:
+        if header_weighting_from_description:
+            reasons.append(
+                f"weighting {header_weighting} from the description only; the image model has "
+                "no class for it"
+            )
+    elif header_weighting in _HEADER_UNDECIDED and dino_w and dino_w == hd_w:
         weighting, w_from = dino_w, "images (DINO and HD-SEQ-ID agree)"
     elif header_weighting in _HEADER_UNDECIDED or header_weighting_from_description:
         if dino_w:
             weighting, w_from = dino_w, "image (DINO)"
             reasons.append(f"weighting from the image model ({dino_w}); header could not decide")
-    elif dino_w and dino_w != header_weighting and header_weighting != "other":
+    elif dino_w and dino_w != header_weighting:
         reasons.append(f"header says {header_weighting}, image model says {dino_w}")
 
     # Non-T1 series: the image models have no contrast class; the header answer stands.

@@ -98,3 +98,14 @@ def test_description_only_weighting_stays_flagged() -> None:
     d = decide("T2w", "unknown", True, _votes(dino="T2", p=None, hd="T2"))
     assert d.weighting == "T2w"
     assert d.needs_review
+
+
+@pytest.mark.parametrize("weighting", ["SWI", "other"])
+def test_header_outside_dino_classes_is_kept(weighting: str) -> None:
+    """SWI / other (multi-echo GRE, QSM map): DINO has no such class and never replaces it."""
+    d = decide(weighting, "unknown", True, _votes(dino="T1", p=0.1, hd="T1"))
+    assert (d.weighting, d.weighting_from) == (weighting, "header")
+    assert d.needs_review
+    assert not any("image model says" in r for r in d.review_reasons)
+    d = decide(weighting, "unknown", False, _votes(dino="T2", p=None, hd="SWI"))
+    assert (d.weighting, d.needs_review) == (weighting, False)
