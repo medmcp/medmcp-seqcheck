@@ -33,6 +33,10 @@ Image check of MRI series **weighting** and **contrast** for the [medmcp](https:
 
 Known limits: contrast only on whole-brain series; spine/body contrast is not usable; 2D spin-echo T1 at some sites looks post-contrast to the DINO model, so it never decides alone. The full experiment notes are kept with the development data, not in this repo.
 
+Multi-echo GRE, SWI and QSM (open data, 2026-12-07): the image models have no class for them, so the header label decides. openneuro ds008825 (Siemens 3 T QSM protocol, 5 echoes magnitude + phase, SEPIA QSM maps, 2 subjects) and ds007418 (7 T, 6 echoes, sparse sidecars): all 34 GRE / QSM files are labelled `other` (`multi-echo GRE, magnitude|phase`, `QSM map`); with 0.2.0 the QSM maps became T1w, echo 1 FLAIR/T2w, the other echoes SWI or FLAIR. ds004265 (Philips SWIp): 12/12 stay SWI (0.2.0: T2w/FLAIR).
+
+Not human: ds004265 is **macaque** data (its README). HD-SEQ-ID calls its T1 TFE `T2star-DSCrelated` (p = 1.0) and DINO calls one of them T2; both models were trained on human brains, so this is out of their domain, not a model fault. The header label (T1w) is kept and the disagreement flagged. Do not use non-human data to judge the image models.
+
 ### Bundled tools
 
 | Tool / weights | Used by | Source | License |

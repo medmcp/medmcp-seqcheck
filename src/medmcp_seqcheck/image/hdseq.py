@@ -155,8 +155,16 @@ def robustfov_crop(data: np.ndarray, affine: np.ndarray, zooms, brainsize: float
 
 
 def cm_slice(roi: np.ndarray) -> int:
-    cm = scipy.ndimage.center_of_mass(np.asarray(roi, dtype=np.float64))
-    return int(round(cm[2]))
+    """Slice through the intensity centre of mass along axis 2.
+
+    Weighted by absolute intensity: signed images (phase, QSM) would otherwise put the
+    centre outside the volume. Non-negative images are unchanged.
+    """
+    weights = np.abs(np.asarray(roi, dtype=np.float64))
+    if not weights.any():
+        return roi.shape[2] // 2
+    cm = scipy.ndimage.center_of_mass(weights)
+    return int(min(max(round(cm[2]), 0), roi.shape[2] - 1))
 
 
 def preprocess(vol3d, affine, zooms, brainsize=100.0):
