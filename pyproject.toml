@@ -40,7 +40,7 @@ dependencies = [
     # HD-SEQ-ID preprocessing (Resize, NormalizeIntensity) and its vote (VoteEnsemble).
     "monai>=1.4",
     # DINOv2-S encoder (Dinov2Model), loaded from the baked snapshot, never from the hub.
-    "transformers>=4.45,<5",
+    "transformers>=4.45,<6",
     # Same torch + CUDA 12.8 combination as the other GPU stacks.
     "torch==2.7.1",
     "torchvision==0.22.1",
