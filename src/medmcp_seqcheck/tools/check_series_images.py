@@ -167,7 +167,11 @@ def check_series_images(
                 "series_description": s["series_description"],
                 "series_uid": s["series_uid"],
                 "source": s["source"],
-                "header": {"weighting": s["weighting"], "contrast": s["contrast"]},
+                "header": {
+                    "weighting": s["weighting"],
+                    "weighting_detail": s.get("weighting_detail") or None,
+                    "contrast": s["contrast"],
+                },
             }
             if s["source"] != "dicom":
                 row["file"] = s["file"]
@@ -188,6 +192,11 @@ def check_series_images(
             dec = decide(s["weighting"], s["contrast"], from_desc, votes)
             row["final"] = {
                 "weighting": dec.weighting,
+                # The header's detail ("multi-echo GRE, phase", "QSM map") says what an
+                # "other" series is; it only holds while the header's weighting stands.
+                "weighting_detail": (
+                    s.get("weighting_detail") or None if dec.weighting == s["weighting"] else None
+                ),
                 "weighting_from": dec.weighting_from,
                 "contrast": dec.contrast,
                 "contrast_from": dec.contrast_from,
@@ -224,8 +233,10 @@ def check_series_images(
         "Needs review, Not checked, Time).\n"
         "• Per series one row: # | Series (description, or file name for NIfTI) | Source "
         "(DICOM / NIfTI+sidecar / NIfTI) | Header | DINO | HD-SEQ-ID | Final | Review.\n"
-        "  Header = weighting/contrast; DINO = class (+ p_contrast for T1); HD-SEQ-ID = class "
-        "(probability); Final = weighting/contrast and 'from';\n"
+        "  Header = weighting (with weighting_detail in brackets when set, e.g. 'other "
+        "(multi-echo GRE, phase)')/contrast; DINO = class (+ p_contrast for T1); HD-SEQ-ID = class "
+        "(probability); Final = weighting (with its weighting_detail when set)/contrast "
+        "and 'from';\n"
         "  Review = '⚠ ' + first reason or '—'.\n"
         "• Contrast 'unknown' is NOT 'no contrast'. Never turn it into yes/no yourself.\n"
         "• Omit UIDs unless the user asks. Use '—' for missing values.\n"

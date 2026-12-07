@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `check_series_images` shows what an `other` series is (`weighting_detail`: multi-echo GRE magnitude/phase, QSM map) in the header and final labels. Before, the table only said "other".
 - `check_series_images` runs HD-SEQ-ID on signed images (phase, QSM maps): the centre slice is found from absolute intensities. Before, a 7 T phase image failed with "index out of bounds" and got no image check.
 - `check_series_images` keeps a header `SWI` or `other` label (multi-echo GRE, QSM map) and flags it when it came from the description only; per-echo NIfTI files (`_e2`, `echo-2`) are labelled as one multi-echo GRE from their sibling sidecars. Before, the image model, which has no SWI/QSM class, turned description-only SWI into T2w/FLAIR (12/12 Philips SWIp in openneuro ds004265) and echo 1 of a multi-echo GRE read as T1w/PD.
 

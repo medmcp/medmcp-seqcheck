@@ -184,3 +184,14 @@ def test_philips_swip_sidecar_without_echo_time(tmp_path: Path) -> None:
     }  # fmt: skip
     row = label_nifti(_nii(tmp_path / "sub-01_acq-SWI1_T1w.nii.gz", meta), tmp_path)
     assert row["weighting"] == "SWI"
+
+
+def test_detail_reaches_the_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An 'other' series says what it is (QSM map) in header and final, not just 'other'."""
+    import medmcp_seqcheck.tools.check_series_images as mod
+
+    monkeypatch.setattr(mod, "_votes", lambda _v: (_ for _ in ()).throw(RuntimeError("x")))  # pyright: ignore[reportUnknownLambdaType,reportUnknownMemberType,reportUnknownArgumentType]
+    _nii(tmp_path / "sub-01_Chimap.nii.gz")
+    (row,) = check_series_images(tmp_path, scope="all")["series"]
+    assert row["header"]["weighting_detail"] == "QSM map"
+    assert (row["final"]["weighting"], row["final"]["weighting_detail"]) == ("other", "QSM map")
