@@ -42,7 +42,9 @@ compatibility: Requires the medmcp-seqcheck MCP server; the header step uses med
 - **SWI, multi-echo GRE, QSM maps**: the image models have no class for these. A header
   label `SWI` or `other` (`multi-echo GRE, magnitude|phase`, `QSM map`) is kept; a
   description-only one stays flagged for the user to confirm. Pick the first echo by
-  `echo_times_ms`, not by file order.
+  `echo_times_ms`, not by file order. `classify_series` gives `echo_times_ms` per series
+  in `patients` and `needs_review_series`; when `patients` is empty (more than 60 series,
+  or `summary_only`), read the `echo_times_ms` column of its `details_file` CSV.
 - **Not for clinical use**: research software. Flag it if the user describes a clinical
   decision.
 - **No PHI**: patients are shown as PATIENT_###; do not ask for or display identifiers.
