@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "medmcp-seqcheck"
-version = "0.3.0"
+version = "0.3.1"
 description = "Image check of MRI series weighting and contrast (DINOv2 probe + HD-SEQ-ID) for the medmcp ecosystem."
 readme = "README.md"
 license = { file = "LICENSE" }
