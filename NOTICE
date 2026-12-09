@@ -21,9 +21,16 @@ Bundled third-party tools and model weights
 ------------------------------------------------------------------------------
 
   - HD-SEQ-ID (check_series_images) — 5-fold ResNet-18 brain MRI sequence classifier.
-    Code ported from https://github.com/neuroAI-HD/HD-SEQ-ID (commit 3b687f1);
-    weights (weights/hdseqid, SHA256SUMS) from the project's published download.
-    Apache License 2.0 (repository licence).
+    Code ported from https://github.com/CCI-Bonn/HD-SEQ-ID (formerly
+    neuroAI-HD/HD-SEQ-ID; commit 3b687f1), Apache License 2.0.
+    Weights (weights/hdseqid, SHA256SUMS): the five fold checkpoints from the
+    project's public download linked in its README (a Google Drive folder), which
+    states no separate terms. They are redistributed here as covered by the
+    repository's Apache License 2.0, as they are published with that code and in
+    the authors' own public Docker image (neuroradhd/hd_seq_id). The authors note
+    that the training data (four multicentric clinical trials) is not public;
+    none of it is in this image. Should the authors ask otherwise, the weights
+    will be removed from the image.
     Cite: Mahmutoglu MA, et al., "Deep Learning-based Identification of Brain MRI
     Sequences Using a Model Trained on Large Multicentric Study Cohorts",
     Radiology: Artificial Intelligence (2023). doi:10.1148/ryai.230095
