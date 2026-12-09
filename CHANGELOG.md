@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `check_series_images` skips MedMCP derivatives when it looks for NIfTI series: files with `_desc-` in the name (`T1w_desc-hdbet.nii.gz`) and folders with `_desc-` in the name (`T1w_desc-totalseg/`), as written beside their source by the other stacks under the file convention. Before, a skull-stripped or registered copy beside the source was checked as a series of its own. The tool itself writes no files (temporary files only), so it has no output names or places to change.
+
 ### Fixed
 
 - `verify-mri-contrast` skill: the first echo's `echo_times_ms` is read from `classify_series`' `patients`, `needs_review_series` or, when `patients` is empty (over 60 series), its `details_file` CSV. Before, the skill assumed the per-series list was always inline.

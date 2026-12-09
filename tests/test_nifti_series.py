@@ -95,6 +95,15 @@ def test_find_skips_masks_and_side_products(tmp_path: Path) -> None:
     assert [p.name for p in find_nifti(tmp_path)] == ["a.nii.gz"]
 
 
+def test_find_skips_medmcp_derivatives(tmp_path: Path) -> None:
+    """Files and set folders named by the MedMCP convention (``_desc-``) are not series."""
+    _nii(tmp_path / "T1w.nii.gz")
+    _nii(tmp_path / "T1w_desc-hdbet.nii.gz")
+    _nii(tmp_path / "T1w_space-MNI152_desc-ants.nii.gz")
+    _nii(tmp_path / "T1w_desc-totalseg" / "brain.nii.gz")
+    assert [p.name for p in find_nifti(tmp_path)] == ["T1w.nii.gz"]
+
+
 def test_mixed_folder_selects_from_both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """DICOM T1 (contrast unknown) and NIfTI without sidecar are both open; NIfTI FLAIR is not."""
     import medmcp_seqcheck.tools.check_series_images as mod
