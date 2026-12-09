@@ -33,6 +33,9 @@ NIFTI_SUFFIXES = (".nii.gz", ".nii")
 _SKIP_NAME = re.compile(
     r"(_ph|_ADC|_ROI\d*|_Eq_\d*|_real|_imaginary|_mask|_seg|_dseg|_label\w*|_probseg)$", re.I
 )
+# MedMCP file convention: tools name derivatives ``<stem>[_space-X][_label-X]_desc-<method>...``
+# beside their source, and one-mask-per-structure sets go in ``<stem>_desc-<method>/``.
+_DERIVED = re.compile(r"_desc-", re.I)
 _CONTRAST_KEYS = (
     "ContrastBolusAgent", "ContrastBolusIngredient", "ContrastBolusRoute",
     "ContrastBolusVolume", "ContrastBolusTotalDose", "ContrastBolusIngredientConcentration",
@@ -70,15 +73,20 @@ def _looks_like_label_map(p: Path) -> bool:
 
 
 def find_nifti(root: Path) -> list[Path]:
-    """NIfTI series under ``root`` (or ``root`` itself), without side products and masks."""
+    """NIfTI series under ``root`` (or ``root`` itself).
+
+    Side products, masks and MedMCP derivatives (``_desc-`` in a file or folder name) are skipped.
+    """
     if root.is_file():
         return [root] if is_nifti(root) else []
     found: list[Path] = []
     for dirpath, dirnames, names in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        dirnames[:] = sorted(
+            d for d in dirnames if not d.startswith(".") and not _DERIVED.search(d)
+        )
         for name in sorted(names):
             p = Path(dirpath) / name
-            if not is_nifti(p) or _SKIP_NAME.search(_stem(p)):
+            if not is_nifti(p) or _SKIP_NAME.search(_stem(p)) or _DERIVED.search(_stem(p)):
                 continue
             if _looks_like_label_map(p):
                 continue
