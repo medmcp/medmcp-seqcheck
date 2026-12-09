@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
+### Changed
+
+- NOTICE: where the bundled HD-SEQ-ID weights come from and that they are redistributed as covered by the HD-SEQ-ID repository's Apache-2.0 licence; repository link now CCI-Bonn/HD-SEQ-ID. No code changes.
+
 ## [0.3.0] - 2026-12-09
 
 ### Changed
